@@ -1,0 +1,46 @@
+@startuml sequence-xml-to-json-yaml
+title Convert XML → JSON / YAML (validate input before conversion)
+skinparam shadowing false
+autonumber
+
+actor User
+participant "Browser UI\n(index.html)" as UI
+participant ConverterController as C
+participant FormatConverterService as S
+participant XsdValidator as V
+participant XmlSupport as X
+participant XmlTreeMapper as M
+participant "JsonCodec /\nYamlCodec" as Codec
+participant ApiExceptionHandler as H
+
+User -> UI : paste XML + XSD,\nchoose XML → JSON (or YAML),\nclick Convert
+UI -> C : POST /api/convert\n{direction, input, xsd}
+C -> S : convert(direction, input, xsd, rootName)
+S -> V : compile(xsd)
+alt XSD is malformed
+  V --> S : throw ConversionException
+  S --> C : ConversionException
+  C -> H : conversionFailed(e)
+  H --> UI : 400 {"error": "Invalid XSD at line …"}
+  UI --> User : red banner with the error
+else XSD compiles
+  V --> S : Schema
+  S -> V : validate(xml, schema)
+  V --> S : ValidationResult
+  alt input XML invalid (or not well-formed)
+    S --> C : ConversionResult(success = false,\noutput = null, validated = "input")
+    C --> UI : 422 ConversionResult
+    UI --> User : "Input XML is not valid against the XSD,\nso it was not converted" + error list
+  else input XML valid
+    S -> X : parse(xml)
+    X --> S : DOM Document
+    S -> M : toTree(document)
+    M --> S : Map / List tree\n(@attr, #text, arrays)
+    S -> Codec : write(tree)
+    Codec --> S : JSON or YAML text
+    S --> C : ConversionResult(success = true,\noutput, validated = "input")
+    C --> UI : 200 ConversionResult
+    UI --> User : output pane + green banner
+  end
+end
+@enduml

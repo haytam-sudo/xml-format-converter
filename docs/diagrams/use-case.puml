@@ -1,0 +1,55 @@
+@startuml use-case
+!pragma layout smetana
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam padding 4
+title XML Format Converter: use cases\n
+
+actor "User\n(browser UI)" as User
+actor "API client\n(REST)" as Client
+
+rectangle "XML Format Converter" {
+  usecase "Validate XML against XSD\n(without converting)" as UC_VAL
+  usecase "Convert XML → JSON" as UC_XJ
+  usecase "Convert XML → YAML" as UC_XY
+  usecase "Convert JSON → XML" as UC_JX
+  usecase "Convert YAML → XML" as UC_YX
+  usecase "Load sample documents" as UC_SAMPLE
+  usecase "Open / drop a file" as UC_FILE
+  usecase "Copy or download output" as UC_OUT
+  usecase "Convert back\n(reverse direction)" as UC_BACK
+
+  usecase "Validate input XML\nbefore conversion" as UC_VIN
+  usecase "Provide XSD schema" as UC_XSD
+  usecase "Validate generated XML\nafter conversion" as UC_VOUT
+  usecase "Set root element name" as UC_ROOT
+}
+
+Client --> UC_VAL
+Client --> UC_XJ
+Client --> UC_XY
+Client --> UC_JX
+Client --> UC_YX
+
+User --> UC_VAL
+User --> UC_XJ
+User --> UC_XY
+User --> UC_JX
+User --> UC_YX
+User --> UC_SAMPLE
+User --> UC_FILE
+User --> UC_OUT
+User --> UC_BACK
+
+UC_VAL ..> UC_XSD : <<include>>
+UC_XJ ..> UC_VIN : <<include>>
+UC_XY ..> UC_VIN : <<include>>
+UC_JX ..> UC_VOUT : <<include>>
+UC_YX ..> UC_VOUT : <<include>>
+UC_VIN ..> UC_XSD : <<include>>
+UC_VOUT ..> UC_XSD : <<include>>
+UC_JX <.. UC_ROOT : <<extend>>
+UC_YX <.. UC_ROOT : <<extend>>
+
+@enduml

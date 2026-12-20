@@ -1,0 +1,53 @@
+@startuml sequence-json-yaml-to-xml
+title Convert JSON / YAML → XML (validate generated XML after conversion)
+skinparam shadowing false
+autonumber
+
+actor User
+participant "Browser UI\n(index.html)" as UI
+participant ConverterController as C
+participant FormatConverterService as S
+participant XsdValidator as V
+participant "JsonCodec /\nYamlCodec" as Codec
+participant XmlTreeMapper as M
+participant XmlSupport as X
+participant ApiExceptionHandler as H
+
+User -> UI : paste JSON (or YAML) + XSD,\noptional root element name,\nclick Convert
+UI -> C : POST /api/convert\n{direction, input, xsd, rootName}
+C -> S : convert(direction, input, xsd, rootName)
+S -> V : compile(xsd)
+V --> S : Schema
+S -> Codec : read(input)
+alt malformed JSON/YAML
+  Codec --> S : throw ConversionException
+  S --> C : ConversionException
+  C -> H : conversionFailed(e)
+  H --> UI : 400 {"error": "..."}
+  UI --> User : red banner with the error
+else input parsed
+  Codec --> S : Map / List tree
+  S -> M : toDocument(tree, rootName)
+  M -> X : newDocumentBuilder().newDocument()
+  X --> M : empty Document
+  note right of M
+    if the tree cannot be XML (nested arrays,
+    invalid names, no single root) this throws
+    ConversionException → same 400 path as above
+  end note
+  M --> S : DOM Document
+  S -> X : toXmlString(document)
+  X --> S : XML text
+  S -> V : validate(xml, schema)
+  V --> S : ValidationResult
+  alt generated XML valid
+    S --> C : ConversionResult(success = true,\noutput = xml, validated = "output")
+    C --> UI : 200 ConversionResult
+    UI --> User : XML in output pane + green banner
+  else generated XML invalid
+    S --> C : ConversionResult(success = false,\noutput = xml, validated = "output")
+    C --> UI : 422 ConversionResult
+    UI --> User : XML in output pane +\n"generated XML is not valid" + error list
+  end
+end
+@enduml

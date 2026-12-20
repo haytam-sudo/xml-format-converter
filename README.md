@@ -68,3 +68,25 @@ core/   XmlSupport (DOM parse/serialize), XsdValidator, XmlTreeMapper (DOM ↔ M
 web/    ConverterController, ApiExceptionHandler, request records
 static/ index.html (UI) and samples/ (library.xsd, .xml, .json, .yaml)
 ```
+
+## Diagrams
+
+PlantUML sources and rendered PNG/SVG are in [`docs/diagrams`](docs/diagrams).
+
+| Diagram | Source |
+|---------|--------|
+| Use cases | [use-case.puml](docs/diagrams/use-case.puml) |
+| Classes | [class.puml](docs/diagrams/class.puml) |
+| Sequence: XML → JSON/YAML (validate input first) | [sequence-xml-to-json-yaml.puml](docs/diagrams/sequence-xml-to-json-yaml.puml) |
+| Sequence: JSON/YAML → XML (validate output after) | [sequence-json-yaml-to-xml.puml](docs/diagrams/sequence-json-yaml-to-xml.puml) |
+
+![Use cases](docs/diagrams/use-case.png)
+![Classes](docs/diagrams/class.png)
+![XML to JSON/YAML](docs/diagrams/sequence-xml-to-json-yaml.png)
+![JSON/YAML to XML](docs/diagrams/sequence-json-yaml-to-xml.png)
+
+Re-render after editing (no Graphviz needed, the diagrams use PlantUML's built-in layout):
+
+```bash
+java -jar plantuml.jar -tpng -tsvg docs/diagrams/*.puml
+```

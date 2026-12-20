@@ -1,0 +1,146 @@
+@startuml class
+!pragma layout smetana
+title XML Format Converter: class diagram
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "org.example.xmlconverter" {
+  class XmlFormatConverterApplication <<@SpringBootApplication>> {
+    + {static} main(args : String[]) : void
+  }
+}
+
+package "org.example.xmlconverter.web" {
+  class ConverterController <<@RestController>> {
+    - service : FormatConverterService
+    + convert(request : ConvertRequest) : ResponseEntity<ConversionResult>
+    + validate(request : ValidateRequest) : ResponseEntity<ValidationResult>
+  }
+  note right of ConverterController
+    POST /api/convert
+    POST /api/validate
+    200 = valid, 422 = XSD check failed
+  end note
+
+  class ApiExceptionHandler <<@RestControllerAdvice>> {
+    + conversionFailed(e : ConversionException) : ResponseEntity<Map>
+    + unreadableRequest(e : HttpMessageNotReadableException) : ResponseEntity<Map>
+  }
+  note bottom of ApiExceptionHandler : maps errors to HTTP 400 {"error": ...}
+
+  class ConvertRequest <<record>> {
+    direction : Direction
+    input : String
+    xsd : String
+    rootName : String
+  }
+  class ValidateRequest <<record>> {
+    xml : String
+    xsd : String
+  }
+}
+
+package "org.example.xmlconverter.core" {
+  class FormatConverterService <<@Service>> {
+    - validator : XsdValidator
+    - mapper : XmlTreeMapper
+    - json : JsonCodec
+    - yaml : YamlCodec
+    + convert(direction : Direction, input : String, xsd : String, rootName : String) : ConversionResult
+    + validate(xml : String, xsd : String) : ValidationResult
+    - fromXml(direction : Direction, xml : String, schema : Schema) : ConversionResult
+    - toXml(direction : Direction, input : String, schema : Schema, rootName : String) : ConversionResult
+  }
+
+  class XsdValidator {
+    + compile(xsd : String) : Schema
+    + validate(xml : String, xsd : String) : ValidationResult
+    + validate(xml : String, schema : Schema) : ValidationResult
+  }
+
+  class XmlSupport <<utility>> {
+    + {static} newDocumentBuilder() : DocumentBuilder
+    + {static} parse(xml : String) : Document
+    + {static} toXmlString(document : Document) : String
+  }
+  note bottom of XmlSupport : DOM parser, XXE-hardened\n(DOCTYPE refused)
+
+  class XmlTreeMapper {
+    + {static} ATTRIBUTE_PREFIX : String = "@"
+    + {static} TEXT_KEY : String = "#text"
+    + toTree(document : Document) : Map<String, Object>
+    + toDocument(tree : Object, rootName : String) : Document
+    - elementValue(element : Element) : Object
+    - createElement(document : Document, name : String, value : Object, path : String) : Element
+  }
+
+  class JsonCodec {
+    - mapper : JsonMapper
+    + read(json : String) : Object
+    + write(tree : Object) : String
+  }
+
+  class YamlCodec {
+    + read(yaml : String) : Object
+    + write(tree : Object) : String
+  }
+  class "YamlCodec.StringScalarResolver" as StringScalarResolver {
+    # addImplicitResolvers() : void
+  }
+
+  enum Direction {
+    XML_TO_JSON
+    JSON_TO_XML
+    XML_TO_YAML
+    YAML_TO_XML
+    + fromXml() : boolean
+  }
+
+  class ConversionResult <<record>> {
+    success : boolean
+    direction : Direction
+    output : String
+    validation : ValidationResult
+    validated : String
+  }
+
+  class ValidationResult <<record>> {
+    valid : boolean
+    errors : List<String>
+    + {static} ok() : ValidationResult
+    + {static} failed(errors : List<String>) : ValidationResult
+  }
+
+  class ConversionException {
+    + ConversionException(message : String)
+    + ConversionException(message : String, cause : Throwable)
+  }
+}
+
+class RuntimeException <<java.lang>>
+class "Resolver" as Resolver <<org.yaml.snakeyaml>>
+
+ConverterController --> FormatConverterService : uses
+ConverterController ..> ConvertRequest
+ConverterController ..> ValidateRequest
+ApiExceptionHandler ..> ConversionException : handles
+
+FormatConverterService *-- XsdValidator
+FormatConverterService *-- XmlTreeMapper
+FormatConverterService *-- JsonCodec
+FormatConverterService *-- YamlCodec
+FormatConverterService ..> XmlSupport
+FormatConverterService ..> ConversionResult : creates
+XmlTreeMapper ..> XmlSupport
+
+YamlCodec +-- StringScalarResolver
+StringScalarResolver --|> Resolver
+ConversionException --|> RuntimeException
+
+ConvertRequest --> Direction
+ConversionResult --> Direction
+ConversionResult --> ValidationResult
+XsdValidator ..> ValidationResult : creates
+@enduml

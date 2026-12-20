@@ -37,6 +37,9 @@ whole document is wrapped in it.
 
 ## REST API
 
+Interactive docs (Swagger UI): http://localhost:8080/swagger-ui.html, also linked from the app's header.
+The OpenAPI description is at `/v3/api-docs` (JSON) and `/v3/api-docs.yaml`.
+
 `POST /api/convert`
 
 ```json

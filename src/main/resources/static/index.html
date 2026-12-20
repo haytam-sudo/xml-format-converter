@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XML Format Converter</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #fff; --ink: #1d2330; --muted: #667085; --line: #d9dde3;
+    --accent: #2f5fd0; --accent-ink: #fff; --ok: #1a7f4b; --ok-bg: #e7f5ee;
+    --bad: #b42318; --bad-bg: #fdecea; --warn-bg: #fff6e5; --warn: #8a5300;
+    --mono: ui-monospace, "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 20px 28px 8px; }
+  h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 12px 28px; }
+  .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .segmented button { border: 0; background: none; padding: 8px 14px; font: inherit; cursor: pointer; color: var(--ink); }
+  .segmented button + button { border-left: 1px solid var(--line); }
+  .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  label.inline { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); }
+  input[type=text] { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; width: 160px; }
+  .btn { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; color: var(--ink); }
+  .btn:hover { border-color: #b8bfc9; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .btn.small { padding: 4px 10px; font-size: 13px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; padding: 4px 28px 16px; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  .pane { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; min-height: 440px; }
+  .pane-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .pane-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .pane-head .tag { font: 12px var(--mono); color: var(--muted); background: var(--bg); padding: 1px 6px; border-radius: 4px; }
+  .pane-head .actions { margin-left: auto; display: flex; gap: 6px; }
+  textarea { flex: 1; width: 100%; border: 0; resize: none; padding: 12px; font: 13px/1.5 var(--mono); color: var(--ink); background: transparent; outline: none; tab-size: 2; white-space: pre; }
+  textarea[readonly] { background: #fafbfc; }
+  .drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
+  #status { margin: 0 28px 28px; border-radius: 10px; padding: 12px 16px; display: none; border: 1px solid transparent; }
+  #status.ok { display: block; background: var(--ok-bg); color: var(--ok); border-color: #b7e1c9; }
+  #status.bad { display: block; background: var(--bad-bg); color: var(--bad); border-color: #f5c2bd; }
+  #status.warn { display: block; background: var(--warn-bg); color: var(--warn); border-color: #f2d7a6; }
+  #status strong { display: block; }
+  #status ul { margin: 6px 0 0; padding-left: 20px; font: 13px/1.5 var(--mono); }
+  .hint { color: var(--muted); font-size: 13px; padding: 0 28px 8px; }
+  code { font-family: var(--mono); font-size: 0.92em; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>XML Format Converter</h1>
+  <p>Convert XML ↔ JSON and XML ↔ YAML. XML input is checked against the XSD before conversion; generated XML is checked after.</p>
+</header>
+
+<div class="toolbar">
+  <div class="segmented" role="group" aria-label="Conversion direction" id="directions">
+    <button data-dir="XML_TO_JSON" aria-pressed="true">XML → JSON</button>
+    <button data-dir="JSON_TO_XML" aria-pressed="false">JSON → XML</button>
+    <button data-dir="XML_TO_YAML" aria-pressed="false">XML → YAML</button>
+    <button data-dir="YAML_TO_XML" aria-pressed="false">YAML → XML</button>
+  </div>
+  <label class="inline" id="rootWrap" hidden>Root element
+    <input type="text" id="rootName" placeholder="optional">
+  </label>
+  <span class="spacer"></span>
+  <button class="btn" id="loadSample">Load sample</button>
+  <button class="btn primary" id="convert">Convert</button>
+</div>
+<div class="hint">
+  Mapping: attributes are <code>@name</code> keys, text beside attributes or children is <code>#text</code>,
+  repeated elements are arrays. Ctrl+Enter converts.
+</div>
+
+<main>
+  <section class="pane" id="inputPane">
+    <div class="pane-head">
+      <h2>Input</h2><span class="tag" id="inputTag">XML</span>
+      <div class="actions">
+        <button class="btn small" data-upload="inputFile">Open file</button>
+        <input type="file" id="inputFile" accept=".xml,.json,.yaml,.yml,.txt">
+      </div>
+    </div>
+    <textarea id="input" spellcheck="false" placeholder="Paste or drop a document here"></textarea>
+  </section>
+
+  <section class="pane" id="xsdPane">
+    <div class="pane-head">
+      <h2>Schema</h2><span class="tag">XSD</span>
+      <div class="actions">
+        <button class="btn small" id="checkXml" title="Validate the XML in the input or output pane">Validate XML</button>
+        <button class="btn small" data-upload="xsdFile">Open file</button>
+        <input type="file" id="xsdFile" accept=".xsd,.xml">
+      </div>
+    </div>
+    <textarea id="xsd" spellcheck="false" placeholder="Paste or drop the XSD here (required)"></textarea>
+  </section>
+
+  <section class="pane">
+    <div class="pane-head">
+      <h2>Output</h2><span class="tag" id="outputTag">JSON</span>
+      <div class="actions">
+        <button class="btn small" id="reuse" disabled title="Make this the input of the reverse conversion">Convert back</button>
+        <button class="btn small" id="copy" disabled>Copy</button>
+        <button class="btn small" id="download" disabled>Download</button>
+      </div>
+    </div>
+    <textarea id="output" readonly spellcheck="false"></textarea>
+  </section>
+</main>
+
+<div id="status" role="status" aria-live="polite"></div>
+
+<script>
+const REVERSE = { XML_TO_JSON: 'JSON_TO_XML', JSON_TO_XML: 'XML_TO_JSON', XML_TO_YAML: 'YAML_TO_XML', YAML_TO_XML: 'XML_TO_YAML' };
+const SAMPLE_FOR = { XML_TO_JSON: 'library.xml', XML_TO_YAML: 'library.xml', JSON_TO_XML: 'library.json', YAML_TO_XML: 'library.yaml' };
+const EXT = { XML: 'xml', JSON: 'json', YAML: 'yaml' };
+const $ = id => document.getElementById(id);
+let direction = 'XML_TO_JSON';
+
+const formats = dir => dir.split('_TO_');            // ['XML', 'JSON']
+
+function setDirection(dir) {
+  direction = dir;
+  const [from, to] = formats(dir);
+  document.querySelectorAll('#directions button').forEach(b => b.setAttribute('aria-pressed', b.dataset.dir === dir));
+  $('inputTag').textContent = from;
+  $('outputTag').textContent = to;
+  $('rootWrap').hidden = to !== 'XML';
+}
+
+function showStatus(kind, title, items = []) {
+  const el = $('status');
+  el.className = kind;
+  el.replaceChildren();
+  const strong = document.createElement('strong');
+  strong.textContent = title;
+  el.append(strong);
+  if (items.length) {
+    const ul = document.createElement('ul');
+    items.forEach(t => { const li = document.createElement('li'); li.textContent = t; ul.append(li); });
+    el.append(ul);
+  }
+}
+
+function setOutput(text) {
+  $('output').value = text || '';
+  ['reuse', 'copy', 'download'].forEach(id => $(id).disabled = !text);
+}
+
+async function post(url, body) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let data = null;
+  try { data = await res.json(); } catch { /* non-JSON error page */ }
+  return { status: res.status, data };
+}
+
+async function convert() {
+  const input = $('input').value, xsd = $('xsd').value;
+  if (!input.trim()) return showStatus('warn', 'Add an input document first.');
+  if (!xsd.trim()) return showStatus('warn', 'Add an XSD: it is needed to validate the XML side of the conversion.');
+  $('convert').disabled = true;
+  try {
+    const { status, data } = await post('/api/convert', { direction, input, xsd, rootName: $('rootName').value || null });
+    if (!data) return showStatus('bad', `Server error (HTTP ${status}).`);
+    if (data.error) { setOutput(''); return showStatus('bad', data.error); }
+    setOutput(data.output);
+    const [from, to] = formats(direction);
+    if (data.success) {
+      showStatus('ok', data.validated === 'input'
+        ? `Input XML is valid against the XSD. Converted to ${to}.`
+        : `Converted to XML. The generated XML is valid against the XSD.`);
+    } else if (data.validated === 'input') {
+      showStatus('bad', 'Input XML is not valid against the XSD, so it was not converted.', data.validation.errors);
+    } else {
+      showStatus('bad', `Converted ${from} to XML, but the generated XML is not valid against the XSD.`, data.validation.errors);
+    }
+  } catch (e) {
+    showStatus('bad', 'Could not reach the server: ' + e.message);
+  } finally {
+    $('convert').disabled = false;
+  }
+}
+
+async function validateXml() {
+  const [from, to] = formats(direction);
+  const xml = from === 'XML' ? $('input').value : $('output').value;
+  if (!xml.trim()) return showStatus('warn', 'There is no XML to validate yet.');
+  if (!$('xsd').value.trim()) return showStatus('warn', 'Add an XSD first.');
+  const { data } = await post('/api/validate', { xml, xsd: $('xsd').value });
+  const which = from === 'XML' ? 'Input' : 'Output';
+  if (!data) return showStatus('bad', 'Server error.');
+  if (data.error) return showStatus('bad', data.error);
+  data.valid ? showStatus('ok', `${which} XML is valid against the XSD.`)
+             : showStatus('bad', `${which} XML is not valid against the XSD.`, data.errors);
+}
+
+async function loadSample() {
+  const get = async f => { const r = await fetch('samples/' + f); if (!r.ok) throw new Error(f); return r.text(); };
+  try {
+    $('input').value = await get(SAMPLE_FOR[direction]);
+    $('xsd').value = await get('library.xsd');
+    setOutput('');
+    showStatus('ok', 'Sample library document and schema loaded. Press Convert.');
+  } catch (e) { showStatus('bad', 'Could not load sample: ' + e.message); }
+}
+
+function readFileInto(file, textarea) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    textarea.value = reader.result;
+    if (textarea.id === 'input') guessDirection(file.name);
+  };
+  reader.readAsText(file);
+}
+
+// Opening a .json/.yaml file implies converting it to XML; an .xml file keeps the current target format.
+function guessDirection(name) {
+  const ext = name.split('.').pop().toLowerCase();
+  const [, to] = formats(direction);
+  if (ext === 'json') setDirection('JSON_TO_XML');
+  else if (ext === 'yaml' || ext === 'yml') setDirection('YAML_TO_XML');
+  else if (ext === 'xml' && to === 'XML') setDirection(direction === 'JSON_TO_XML' ? 'XML_TO_JSON' : 'XML_TO_YAML');
+}
+
+document.querySelectorAll('#directions button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.dir === direction) return;
+  setDirection(b.dataset.dir);
+  setOutput('');
+  $('status').className = '';
+}));
+document.querySelectorAll('[data-upload]').forEach(b => b.addEventListener('click', () => $(b.dataset.upload).click()));
+$('inputFile').addEventListener('change', e => e.target.files[0] && readFileInto(e.target.files[0], $('input')));
+$('xsdFile').addEventListener('change', e => e.target.files[0] && readFileInto(e.target.files[0], $('xsd')));
+
+['input', 'xsd'].forEach(id => {
+  const ta = $(id), pane = ta.closest('.pane');
+  ta.addEventListener('dragover', e => { e.preventDefault(); pane.classList.add('drop'); });
+  ta.addEventListener('dragleave', () => pane.classList.remove('drop'));
+  ta.addEventListener('drop', e => {
+    e.preventDefault(); pane.classList.remove('drop');
+    if (e.dataTransfer.files[0]) readFileInto(e.dataTransfer.files[0], ta);
+  });
+});
+
+$('convert').addEventListener('click', convert);
+$('checkXml').addEventListener('click', validateXml);
+$('loadSample').addEventListener('click', loadSample);
+$('reuse').addEventListener('click', () => {
+  $('input').value = $('output').value;
+  setDirection(REVERSE[direction]);
+  setOutput('');
+  showStatus('ok', 'Output moved to input for the reverse conversion. Press Convert.');
+});
+$('copy').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('output').value);
+  showStatus('ok', 'Output copied to the clipboard.');
+});
+$('download').addEventListener('click', () => {
+  const ext = EXT[formats(direction)[1]];
+  const blob = new Blob([$('output').value], { type: 'text/plain' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'converted.' + ext });
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') convert(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "library": {
+    "@city": "Casablanca",
+    "name": "Downtown Library",
+    "book": [
+      {
+        "@isbn": "978-0132350884",
+        "title": "Clean Code",
+        "author": "Robert C. Martin",
+        "published": "2008-08-01",
+        "price": { "@currency": "MAD", "#text": 420.00 },
+        "available": true
+      }
+    ]
+  }
+}

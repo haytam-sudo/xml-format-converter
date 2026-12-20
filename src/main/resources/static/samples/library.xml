@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<library city="Rabat">
+  <name>City Library</name>
+  <book isbn="978-0134685991">
+    <title>Effective Java</title>
+    <author>Joshua Bloch</author>
+    <published>2018-01-06</published>
+    <price currency="EUR">45.50</price>
+    <available>true</available>
+  </book>
+  <book isbn="978-0596009205">
+    <title>Head First Design Patterns</title>
+    <author>Eric Freeman</author>
+    <author>Elisabeth Robson</author>
+    <published>2004-10-25</published>
+    <price currency="USD">39.99</price>
+    <available>false</available>
+  </book>
+</library>

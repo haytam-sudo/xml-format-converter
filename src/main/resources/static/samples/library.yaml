@@ -1,0 +1,16 @@
+library:
+  "@city": Tangier
+  name: Harbour Library
+  book:
+    - "@isbn": 978-0201633610
+      title: Design Patterns
+      author:
+        - Erich Gamma
+        - Richard Helm
+        - Ralph Johnson
+        - John Vlissides
+      published: 1994-10-31
+      price:
+        "@currency": EUR
+        "#text": 54.00
+      available: true
